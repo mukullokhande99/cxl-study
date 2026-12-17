@@ -1,0 +1,164 @@
+[
+  {
+    "id": "efficientnet_b0",
+    "domain": "xr",
+    "source": "SRINI-XR / FALCON-XR",
+    "task": "classification",
+    "dataset": "ImageNet",
+    "metric": "top1",
+    "adapter": "native"
+  },
+  {
+    "id": "yolov8n",
+    "domain": "both",
+    "source": "SRINI-XR / FALCON-XR",
+    "task": "detection",
+    "dataset": "COCO",
+    "metric": "mAP",
+    "adapter": "plugin"
+  },
+  {
+    "id": "yolov5",
+    "domain": "adas",
+    "source": "E-POLARON-ADAS",
+    "task": "detection",
+    "dataset": "KITTI",
+    "metric": "mAP",
+    "adapter": "plugin"
+  },
+  {
+    "id": "tiny_yolov3",
+    "domain": "adas",
+    "source": "EULER-ADAS / SPARV",
+    "task": "detection",
+    "dataset": "KITTI / VOC",
+    "metric": "mAP",
+    "adapter": "plugin"
+  },
+  {
+    "id": "segformer",
+    "domain": "xr",
+    "source": "FALCON-XR",
+    "task": "segmentation",
+    "dataset": "original checkpoint dataset",
+    "metric": "mIoU",
+    "adapter": "plugin"
+  },
+  {
+    "id": "mph",
+    "domain": "xr",
+    "source": "FALCON-XR",
+    "task": "hand tracking",
+    "dataset": "original checkpoint dataset",
+    "metric": "MPJPE",
+    "adapter": "plugin"
+  },
+  {
+    "id": "eth_xgaze",
+    "domain": "xr",
+    "source": "FALCON-XR",
+    "task": "gaze",
+    "dataset": "ETH-XGaze",
+    "metric": "angular error",
+    "adapter": "plugin"
+  },
+  {
+    "id": "depth_anything_v2",
+    "domain": "xr",
+    "source": "FALCON-XR",
+    "task": "depth",
+    "dataset": "original checkpoint dataset",
+    "metric": "AbsRel",
+    "adapter": "plugin"
+  },
+  {
+    "id": "orb_slam3",
+    "domain": "xr",
+    "source": "FALCON-XR",
+    "task": "classical SLAM",
+    "dataset": "original sequence dataset",
+    "metric": "ATE/RPE",
+    "adapter": "external"
+  },
+  {
+    "id": "ul_vio",
+    "domain": "xr",
+    "source": "XR-NPE / REFLEX-PIM prior workload",
+    "task": "VIO",
+    "dataset": "KITTI odometry",
+    "metric": "ATE/RPE",
+    "adapter": "plugin"
+  },
+  {
+    "id": "instant_ngp",
+    "domain": "xr",
+    "source": "FALCON-XR",
+    "task": "neural rendering",
+    "dataset": "original scene dataset",
+    "metric": "PSNR",
+    "adapter": "plugin"
+  },
+  {
+    "id": "3dgs",
+    "domain": "xr",
+    "source": "FALCON-XR",
+    "task": "scene reconstruction",
+    "dataset": "original scene dataset",
+    "metric": "PSNR",
+    "adapter": "plugin"
+  },
+  {
+    "id": "alexnet",
+    "domain": "both",
+    "source": "prior vision benchmarks",
+    "task": "classification",
+    "dataset": "user checkpoint dataset",
+    "metric": "top1",
+    "adapter": "native"
+  },
+  {
+    "id": "resnet18_gaze",
+    "domain": "xr",
+    "source": "T-CXL reference",
+    "task": "gaze",
+    "dataset": "held-out manifest",
+    "metric": "angular error",
+    "adapter": "existing"
+  },
+  {
+    "id": "deeplabv3_resnet50",
+    "domain": "adas",
+    "source": "T-CXL reference",
+    "task": "segmentation",
+    "dataset": "Cityscapes",
+    "metric": "mIoU",
+    "adapter": "existing"
+  },
+  {
+    "id": "spikeyolo",
+    "domain": "adas",
+    "source": "AC-SPINE candidate (not established prior evaluation)",
+    "task": "SNN detection",
+    "dataset": "user dataset",
+    "metric": "mAP",
+    "adapter": "plugin"
+  },
+  {
+    "id": "spikegaze",
+    "domain": "xr",
+    "source": "AC-SPINE candidate (not established prior evaluation)",
+    "task": "SNN gaze",
+    "dataset": "user dataset",
+    "metric": "angular error",
+    "adapter": "plugin"
+  },
+  {
+    "id": "spikepilot",
+    "domain": "adas",
+    "source": "AC-SPINE candidate (not established prior evaluation)",
+    "task": "SNN driving",
+    "dataset": "user dataset",
+    "metric": "task-defined",
+    "adapter": "plugin"
+  }
+]
