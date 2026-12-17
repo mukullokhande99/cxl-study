@@ -23,7 +23,8 @@ class EngineTests(unittest.TestCase):
             c=default_config();c.update(topology=topology,jobs=1,N=16,K=16)
             r=evaluate(c)
             self.assertGreater(r["makespan_ns"],0)
-            self.assertEqual(r["protocol_bytes"]["mem"]==0,topology=="near")
+            self.assertGreater(r["protocol_bytes"]["mem"],0)
+            if topology=="near":self.assertEqual(r["protocol_bytes"]["mem"],align(c["M"]*c["N"]*4))
             self.assertEqual(r["protocol_bytes"]["cache"]>0,topology=="external")
     def test_resource(self):
         r=Resource(16,200,1)
@@ -33,4 +34,15 @@ class EngineTests(unittest.TestCase):
         c=default_config();c["engines"][0]["quality"]=.5;c["min_quality"]=.9
         c.update(N=16,K=16,jobs=1)
         self.assertNotEqual(simulate(c)["jobs"][0]["engine"],"INT")
+    def test_concurrency(self):
+        c=default_config();c.update(N=16,K=16,jobs=3)
+        r=simulate(c)
+        self.assertEqual(len(r["jobs"]),3)
+        self.assertEqual(sum(x["jobs"] for x in r["engines"].values()),3)
+        self.assertLess(r["jobs"][1]["start_ns"],r["jobs"][0]["finish_ns"])
+        for x in r["jobs"]:self.assertGreaterEqual(x["finish_ns"],x["start_ns"])
+    def test_residency(self):
+        c=default_config();c.update(N=16,K=16,jobs=2)
+        for e in c["engines"][1:]:e["enabled"]=False
+        self.assertGreater(simulate(c)["tcm_hits"],0)
 if __name__=="__main__":unittest.main()
