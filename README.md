@@ -3,6 +3,9 @@
 Joint precision–sparsity–bandwidth co-design for heterogeneous RISC-V-controlled AI accelerators over CXL.
 
 ## Architecture
+
+Three selectable topologies: integrated accelerators + Type 3 memory (io/mem), external Type 1 accelerators + Type 3 memory (io/cache and io/mem), and Type 2 near-memory compute (io/cache/mem). All are analytical abstractions; not protocol implementations.
+
 CV32E40P global controller; INT, FP and Posit accelerator clusters (PicoRV32, DMA, TCM, index decoder, systolic compute); shared LLC; CXL host bridge and Type-3 endpoint; single DRAM.
 
 ## Interactive architecture explorer
@@ -12,6 +15,10 @@ Open [explorer/index.html](explorer/index.html) locally in a browser (download t
 See the [user guide](docs/explorer.md), [model contract](docs/model-contract.md) and [contribution guidelines](CONTRIBUTING.md).
 
 The explorer is an initial analytical prototype, not yet cross-validated against the original Python model. PPA defaults are explicitly illustrative; accuracy and actual cache behavior remain unvalidated.
+
+## GitHub Pages
+
+In Settings > Pages, select GitHub Actions as source, then run the Publish T-CXL Explorer workflow manually. Private repository eligibility depends on plan. Pages may publish the explorer publicly even while the source repository is private. Review unpublished content first. The workflow publishes only explorer/.
 
 ## Reproduce
 Python 3.10+; standard library only.
