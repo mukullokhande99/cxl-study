@@ -5,6 +5,14 @@ Joint precision–sparsity–bandwidth co-design for heterogeneous RISC-V-contro
 ## Architecture
 CV32E40P global controller; INT, FP and Posit accelerator clusters (PicoRV32, DMA, TCM, index decoder, systolic compute); shared LLC; CXL host bridge and Type-3 endpoint; single DRAM.
 
+## Interactive architecture explorer
+
+Open [explorer/index.html](explorer/index.html) locally in a browser (download the HTML first). No server or extra packages are required. Configure one, two or three accelerator clusters, numerical modes, pruning, bandwidth hierarchy and synthetic or user-supplied PPA. Export JSON configurations and sweep CSVs.
+
+See the [user guide](docs/explorer.md), [model contract](docs/model-contract.md) and [contribution guidelines](CONTRIBUTING.md).
+
+The explorer is an initial analytical prototype, not yet cross-validated against the original Python model. PPA defaults are explicitly illustrative; accuracy and actual cache behavior remain unvalidated.
+
 ## Reproduce
 Python 3.10+; standard library only.
 
