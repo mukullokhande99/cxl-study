@@ -10,15 +10,11 @@ CV32E40P global controller; INT, FP and Posit accelerator clusters (PicoRV32, DM
 
 ## Unified simulator (v1.0 candidate)
 
-[Browser simulator](https://mukullokhande99.github.io/cxl-study/simulator.html) (deployment not verified). Python CLI: `python explorer/engine.py`. Configuration: `python explorer/engine.py --defaults > config.json`. Regression tests: `python -m unittest discover -s tests`. See [simulator guide](docs/simulator.md) for model limitations.
+[Browser simulator](https://mukullokhande99.github.io/cxl-study/) (deployment not verified). Python CLI: `python explorer/engine.py`. Configuration: `python explorer/engine.py --defaults > config.json`. Regression tests: `python -m unittest discover -s tests`. See [simulator guide](docs/simulator.md) for model limitations.
 
-## Legacy interactive architecture explorer
+## Unified website
 
-Open [explorer/index.html](explorer/index.html) locally in a browser (download the HTML first). No server or extra packages are required. Configure one, two or three accelerator clusters, numerical modes, pruning, bandwidth hierarchy and synthetic or user-supplied PPA. Export JSON configurations and sweep CSVs.
-
-See the [user guide](docs/explorer.md), [model contract](docs/model-contract.md) and [contribution guidelines](CONTRIBUTING.md).
-
-The explorer is an initial analytical prototype, not yet cross-validated against the original Python model. PPA defaults are explicitly illustrative; accuracy and actual cache behavior remain unvalidated.
+The homepage combines architecture configuration, accelerator presets, simulation, Pareto DSE, JSON import/export and ADAS/XR command generation. Run locally: `python -m http.server 8000 --directory explorer`, then open http://localhost:8000/. Pyodide CDN access is required for simulation. The previous simulator.html URL redirects to the simulation section. Accuracy workloads run independently with PyTorch and user-provided checkpoints.
 
 ## GitHub Pages
 
