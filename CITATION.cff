@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it using this metadata.
+title: T-CXL Explorer
+type: software
+authors:
+  - family-names: Lokhande
+    given-names: Mukul
+repository-code: https://github.com/mukullokhande99/cxl-study
+license: MIT
+abstract: Analytical exploration of transprecision sparse heterogeneous accelerators and CXL memory architectures.
