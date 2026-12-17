@@ -89,7 +89,7 @@ def codebook(kind,p,e=0,m=0,es=1):
 def quantize(values,book):
     finite=[(i,v) for i,v in enumerate(book) if v is not None]
     if not values:return {"codes":[],"scale":1,"mse":0}
-    scale=max(abs(x) for x in values)/(max(abs(v) for _,v in finite) or 1) or 1
+    scale=max(max(0,max(values))/(max(v for _,v in finite) or 1),max(0,-min(values))/(-min(v for _,v in finite) or 1)) or 1
     codes=[min(finite,key=lambda iv:(abs(x/scale-iv[1]),iv[0]))[0] for x in values]
     return {"codes":codes,"scale":scale,"mse":sum((x-book[i]*scale)**2 for x,i in zip(values,codes))/len(values)}
 
@@ -219,7 +219,7 @@ def simulate(c,baseline=False):
         f=e["mhz"]/1000;p=e["bits"];r=e["rows"];col=e["cols"];s=e["simd"];rho=1 if e["codec"]=="dense" else e["retained"]/8
         # Fixed 8-aligned K tiles; smaller tiles selected to fit TCM.
         kt=align(K,8)
-        while kt>8 and tile_storage(kt,col,p,e["retained"],e["codec"],baseline)+align(r*kt*p//8)+align(r*col*4)>e["tcm_kib"]*1024:kt=max(8,(kt//16)*8)
+        while kt>8 and tile_storage(kt,col,p,e["retained"],e["codec"],baseline)+align(ceildiv(r*kt*p,8))+align(r*col*4)>e["tcm_kib"]*1024:kt=max(8,(kt//16)*8)
         if tile_storage(kt,col,p,e["retained"],e["codec"],baseline)+align(ceildiv(r*kt*p,8))+align(r*col*4)>e["tcm_kib"]*1024:raise ValueError("TCM cannot fit minimum tile")
         nk=ceildiv(K,kt);nn=ceildiv(N,col);mm=ceildiv(M,r)
         wb=tile_storage(kt,col,p,e["retained"],e["codec"],baseline);ab=align(ceildiv(r*kt*p,8));ob=align(r*col*4)
@@ -257,7 +257,7 @@ def evaluate(c):
     return r
 
 def pareto(c):
-    """Enumerate per-cluster retained ratios jointly (up to 125 for three clusters)."""
+    """Enumerate per-cluster retained ratios jointly (up to 64 for three clusters)."""
     from itertools import product
     from copy import deepcopy
     ids=[i for i,e in enumerate(c["engines"]) if e["enabled"]];rows=[]
