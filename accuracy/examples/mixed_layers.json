@@ -1,0 +1,12 @@
+{
+  "backbone.conv1": {
+    "weight": "INT8",
+    "activation": "INT8",
+    "retained": 8
+  },
+  "classifier.4": {
+    "weight": "FP8_E4M3",
+    "activation": "FP8_E4M3",
+    "retained": 8
+  }
+}
