@@ -1,6 +1,6 @@
 # Contributing
 
-This repository is currently private research-in-progress. Public release and license selection remain pending.
+This repository is currently private research-in-progress. Software is MIT-licensed; public release remains subject to repository visibility and IP review.
 
 Use Python 3.10+ for the existing analytical experiments. Run python run_all.py before changing the Python model. For the standalone browser explorer, open explorer/index.html and exercise single/combined clusters, valid/invalid numeric inputs, configuration export/import and CSV export.
 
