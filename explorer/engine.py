@@ -303,16 +303,25 @@ def evaluate(c):
     return r
 
 def pareto(c):
-    """Enumerate per-cluster retained ratios jointly (up to 64 for three clusters)."""
+    """Bounded joint DSE over explicit user-supplied, quality-tagged modes."""
     from itertools import product
-    from copy import deepcopy
-    ids=[i for i,e in enumerate(c["engines"]) if e["enabled"]];rows=[]
-    for ns in product((1,2,4,8),repeat=len(ids)):
-        x=deepcopy(c)
-        for i,n in zip(ids,ns):x["engines"][i]["retained"]=n
+    ids=[i for i,e in enumerate(c["engines"]) if e["enabled"]]
+    options=[]
+    for i in ids:
+        e=c["engines"][i]
+        options.append(e.get("modes",[{"retained":n,"quality":e["quality"]} for n in (1,2,4,8)]))
+    topologies=c.get("dse_topologies",[c["topology"]])
+    bandwidths=c.get("dse_bandwidths",[c["cxl_mem_bw"]])
+    if math.prod(map(len,options))*len(topologies)*len(bandwidths)>256:raise ValueError("DSE limit 256 points")
+    rows=[]
+    for modes,top,bw in product(product(*options),topologies,bandwidths):
+        x=deepcopy(c);x.update(topology=top,cxl_mem_bw=bw)
+        for i,mode in zip(ids,modes):
+            x["engines"][i].update(mode)
+        if any(x["engines"][i]["quality"]<x["min_quality"] for i in ids):continue
         r=simulate(x)
-        rows.append({"retained":ns,"time_ns":r["makespan_ns"],"dram_bytes":r["dram_bytes"],"energy_uJ":r["energy_uJ"]})
-    keys=("time_ns","dram_bytes","energy_uJ")
+        rows.append({"modes":modes,"topology":top,"cxl_mem_bw":bw,"time_ns":r["makespan_ns"],"dram_bytes":r["dram_bytes"],"energy_uJ":r["energy_uJ"],"area_mm2":r["area_mm2"]})
+    keys=("time_ns","dram_bytes","energy_uJ","area_mm2")
     return [a for a in rows if not any(all(b[k]<=a[k] for k in keys) and any(b[k]<a[k] for k in keys) for b in rows)]
 
 def evaluate_json(s):return json.dumps(evaluate(json.loads(s)),allow_nan=False)
