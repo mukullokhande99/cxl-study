@@ -24,6 +24,10 @@ The explorer is an initial analytical prototype, not yet cross-validated against
 
 In Settings > Pages, select GitHub Actions as source, then run the Publish T-CXL Explorer workflow manually. Private repository eligibility depends on plan. Pages may publish the explorer publicly even while the source repository is private. Review unpublished content first. The workflow publishes only explorer/.
 
+## Neural-network accuracy evaluation
+
+Optional PyTorch pipelines in [accuracy/](accuracy/) evaluate ADAS semantic segmentation and XR gaze regression independently with FP32/BF16 references, INT/FP/Posit operand precision combinations, N:8 pruning and layer overrides. Users provide datasets and trained checkpoints. See [accuracy guide](accuracy/README.md). Hardware calibration remains user-supplied. No dataset accuracy numbers are claimed.
+
 ## Reproduce
 Python 3.10+; standard library only.
 
