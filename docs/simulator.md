@@ -1,6 +1,6 @@
 # Unified simulator (v1.0 candidate)
 
-Open explorer/simulator.html from a web server or GitHub Pages. It loads Pyodide 0.27.7 from jsDelivr and executes the same explorer/engine.py used by the CLI. Internet is required for the browser runtime unless self-hosted. Run locally with Python 3.10+:
+Open explorer/index.html from a web server or GitHub Pages. It loads Pyodide 0.27.7 from jsDelivr and executes the same explorer/engine.py used by the CLI. Internet is required for the browser runtime unless self-hosted. Run locally with Python 3.10+:
 
     python explorer/engine.py --defaults > config.json
     python explorer/engine.py --config config.json
