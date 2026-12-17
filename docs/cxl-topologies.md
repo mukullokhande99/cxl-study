@@ -6,4 +6,4 @@ CXL.cache is device access to host-owned memory under host coherence, not a syno
 
 References: https://www.kernel.org/doc/html/latest/driver-api/cxl/devices/device-types.html and https://computeexpresslink.org/blog/questions-from-the-compute-express-link-exploring-coherent-memory-and-innovative-use-cases-webinar-2341/
 
-Release status: v1.0 preview, not validated v1.0. Actual cache state, DMA transaction queues, numerical emulation, accuracy profiling, joint scheduler, PPA provenance per mode, shared Python/JS backend and browser testing remain pending. No public release or license yet.
+Release status: v1.0 preview, not validated v1.0. Actual cache state, DMA transaction queues, numerical emulation, accuracy profiling, joint scheduler, PPA provenance per mode, shared Python/JS backend and browser testing remain pending. MIT license is present; public release remains pending.
