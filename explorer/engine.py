@@ -4,6 +4,7 @@ All times ns, bytes decimal bandwidth B/ns. No CXL compliance or measured PPA cl
 from collections import OrderedDict
 from itertools import combinations
 import math, json, heapq
+from copy import deepcopy
 
 def ceildiv(a,b): return (a+b-1)//b
 def align(a,b=64): return ceildiv(a,b)*b
@@ -89,7 +90,7 @@ def codebook(kind,p,e=0,m=0,es=1):
 def quantize(values,book):
     finite=[(i,v) for i,v in enumerate(book) if v is not None]
     if not values:return {"codes":[],"scale":1,"mse":0}
-    scale=max(max(0,max(values))/(max(v for _,v in finite) or 1),max(0,-min(values))/(-min(v for _,v in finite) or 1)) or 1
+    scale=max(max(0,max(values))/max(1e-30,max(v for _,v in finite)),max(0,-min(values))/max(1e-30,-min(v for _,v in finite))) or 1
     codes=[min(finite,key=lambda iv:(abs(x/scale-iv[1]),iv[0]))[0] for x in values]
     return {"codes":codes,"scale":scale,"mse":sum((x-book[i]*scale)**2 for x,i in zip(values,codes))/len(values)}
 
@@ -177,76 +178,121 @@ def tile_storage(k,n,p,retained,codec,base=False):
     return align(ceildiv(groups*(3+idx+retained*p),8)+32)
 
 def simulate(c,baseline=False):
+    """Causally ordered tile-stage DES. Each request resumes only after service."""
     validate(c);engines=[e.copy() for e in c["engines"] if e["enabled"]]
     if baseline:
-        for e in engines:e.update(bits=16,simd=1,retained=8,codec="dense",efficiency=1,quality=1,decode_cycles=0)
+        for e in engines:
+            e.update(bits=16,simd=1,retained=8,codec="dense",efficiency=1,quality=1,decode_cycles=0,
+                     area=e.get("bf16_area",e["area"]),power=e.get("bf16_power",e["power"]))
     eligible=[e for e in engines if e["quality"]>=c["min_quality"]]
     if not eligible:raise ValueError("no quality-eligible mode")
-    llc=Cache(c["llc_kib"]*1024,c["llc_ways"]);dram=DRAM(c["dram_bw"],c["dram_banks"])
+    llc=Cache(c["llc_kib"]*1024,c["llc_ways"])
+    dram=DRAM(c["dram_bw"],c["dram_banks"])
     res={k:Resource(b,l,c["outstanding"]) for k,b,l in [
         ("mem",c["cxl_mem_bw"],c["mem_ns"]),("cache",c["cxl_cache_bw"],c["cache_ns"]),
-        ("io",c["cxl_io_bw"],c["io_ns"]),("llc",c["llc_bw"],c["llc_ns"]),("cpu",1,0)]}
-    local={e["name"]:Cache(e["tcm_kib"]*1024,1) for e in engines}
+        ("io",c["cxl_io_bw"],c["io_ns"]),("llc",c["llc_bw"],c["llc_ns"])]}
+    local={e["name"]:OrderedDict() for e in engines}
     dma={e["name"]:Resource(e["dma_bits"]/8*e["mhz"]/1000) for e in engines}
-    free={e["name"]:0. for e in engines};stats={e["name"]:{"jobs":0,"compute_ns":0.,"active_ns":0.,"weight_bytes":0,"peak_GMACps":e["rows"]*e["cols"]*e["simd"]*e["mhz"]/1000} for e in engines}
-    events=[];out=[];M,N,K=c["M"],c["N"],c["K"]
-    def fetch(t,e,addr,n,write=False):
-        name=e["name"];miss=[]
-        for a in range(addr,addr+n,64):
-            if write or not local[name].read(a):miss.append(a)
-        if not miss:return t
-        # Requests issued in deterministic order; aggregated bandwidth, no coherence state.
-        remote=[]
-        for a in miss:
-            if write or not llc.read(a):remote.append(a)
-        if c["topology"]=="external":t=res["cache"].transfer(t,math.ceil(len(miss)*64*(1+c["snoop_fraction"])))
-        if c["topology"]!="near":t=res["llc"].transfer(t,len(miss)*64)
-        for a in remote:
-            if c["topology"]!="near":t=res["mem"].transfer(t,64)
-            t=dram.access(t,a,64)
-        return dma[name].transfer(t,len(miss)*64)
-    # Tiling fits one weight tile, activation tile and output in TCM.
-    for j in range(c["jobs"]):
-        arrival=j*c["arrival_ns"];deadline=arrival+c["deadline_ns"]
-        def estimate(e):
-            f=e["mhz"]/1000;rho=1 if e["codec"]=="dense" else e["retained"]/8
-            return max(arrival,free[e["name"]])+M*N*K*rho/(e["rows"]*e["cols"]*e["simd"]*f*e["efficiency"])+K*N*e["bits"]/8/min(c["dram_bw"],c["cxl_mem_bw"])
-        e=eligible[j%len(eligible)] if c["policy"]=="fifo" else min(eligible,key=estimate)
-        name=e["name"];start=max(arrival,free[name]);t=start
-        t=max(t,res["cpu"].free)+c["global_cycles"]/(c["cpu_mhz"]/1000);res["cpu"].free=t
-        t=res["io"].transfer(t,64) if c["topology"]!="integrated" else t
-        t+=e["control_cycles"]/(e["pico_mhz"]/1000)
-        f=e["mhz"]/1000;p=e["bits"];r=e["rows"];col=e["cols"];s=e["simd"];rho=1 if e["codec"]=="dense" else e["retained"]/8
-        # Fixed 8-aligned K tiles; smaller tiles selected to fit TCM.
-        kt=align(K,8)
-        while kt>8 and tile_storage(kt,col,p,e["retained"],e["codec"],baseline)+align(ceildiv(r*kt*p,8))+align(r*col*4)>e["tcm_kib"]*1024:kt=max(8,(kt//16)*8)
-        if tile_storage(kt,col,p,e["retained"],e["codec"],baseline)+align(ceildiv(r*kt*p,8))+align(r*col*4)>e["tcm_kib"]*1024:raise ValueError("TCM cannot fit minimum tile")
+    stats={e["name"]:{"jobs":0,"compute_ns":0.,"active_ns":0.,"weight_bytes":0,"peak_GMACps":e["rows"]*e["cols"]*e["simd"]*e["mhz"]/1000} for e in engines}
+    M,N,K=c["M"],c["N"],c["K"]
+    counts={"tcm_hits":0,"tcm_misses":0};plans={}
+    for ei,e in enumerate(engines):
+        p=e["bits"];r=e["rows"];col=e["cols"];kt=align(K,8)
+        def required(k):
+            return tile_storage(k,col,p,e["retained"],e["codec"],baseline)+align(ceildiv(r*k*p,8))+align(r*col*4)
+        while kt>8 and required(kt)>e["tcm_kib"]*1024:kt=max(8,(kt//16)*8)
+        if required(kt)>e["tcm_kib"]*1024:raise ValueError("TCM cannot fit minimum tile")
         nk=ceildiv(K,kt);nn=ceildiv(N,col);mm=ceildiv(M,r)
         wb=tile_storage(kt,col,p,e["retained"],e["codec"],baseline);ab=align(ceildiv(r*kt*p,8));ob=align(r*col*4)
-        # Weight addresses reused across jobs on the same engine; activations unique.
-        ei=engines.index(e);wbase=ei*2**44;abase=2**50+j*2**40;obase=2**51+j*2**40
-        compute=0.
+        plans[e["name"]]=(ei,kt,nk,nn,mm,wb,ab,ob)
+        stats[e["name"]]["weight_bytes"]=nn*nk*wb
+        if nk*nn*mm*c["jobs"]>2000000:raise ValueError("too many tile events")
+    def fetch(e,addr,n,write=False):
+        name=e["name"];buf=local[name]
+        # Explicit software-managed tile residency, reserve output tile capacity.
+        cap=e["tcm_kib"]*1024-plans[name][-1]
+        key=(addr,n)
+        if not write and key in buf:
+            counts["tcm_hits"]+=n//64;buf.move_to_end(key);return
+        if not write:
+            counts["tcm_misses"]+=n//64
+        if c["topology"]=="external":
+            yield ("resource",res["cache"],math.ceil(n*(1+c["snoop_fraction"])))
+        if c["topology"]!="near":
+            yield ("resource",res["llc"],n)
+        for a in range(addr,addr+n,64):
+            if write or c["topology"]=="near" or not llc.read(a):
+                if c["topology"]!="near":yield ("resource",res["mem"],64)
+                yield ("dram",a,64)
+        yield ("resource",dma[name],n)
+        if not write:
+            while buf and sum(k[1] for k in buf)+n>cap:buf.popitem(last=False)
+            if n<=cap:buf[key]=None
+    def task(j,e):
+        name=e["name"];ei,kt,nk,nn,mm,wb,ab,ob=plans[name]
+        if c["topology"]!="integrated":yield ("resource",res["io"],64)
+        yield ("delay",e["control_cycles"]/(e["pico_mhz"]/1000))
+        f=e["mhz"]/1000;p=e["bits"];r=e["rows"];col=e["cols"];s=e["simd"]
+        rho=1 if e["codec"]=="dense" else e["retained"]/8
+        wbase=ei*2**44;abase=2**50+j*2**40;obase=2**51+j*2**40
         for mi in range(mm):
             for ni in range(nn):
                 for ki in range(nk):
-                    t=fetch(t,e,wbase+(ni*nk+ki)*wb,wb)
-                    t=fetch(t,e,abase+(mi*nk+ki)*ab,ab)
+                    yield from fetch(e,wbase+(ni*nk+ki)*wb,wb)
+                    yield from fetch(e,abase+(mi*nk+ki)*ab,ab)
                     k=min(kt,K-ki*kt)
                     cycles=(math.ceil(k*rho/s)+r+col-2)/e["efficiency"] if rho else 0
-                    demand=(r+col)*p*s
-                    feed=min(1,e["tcm_bits"]/demand)
+                    feed=min(1,e["tcm_bits"]/((r+col)*p*s))
                     dt=cycles/(f*feed)+e["decode_cycles"]/f
-                    t+=dt;compute+=dt
-                t=fetch(t,e,obase+(mi*nn+ni)*ob,ob,True)
-        free[name]=t;st=stats[name];st["jobs"]+=1;st["compute_ns"]+=compute;st["active_ns"]+=t-start;st["weight_bytes"]=nn*nk*wb
-        out.append({"job":j,"engine":name,"arrival_ns":arrival,"start_ns":start,"finish_ns":t,"latency_ns":t-arrival,"deadline_miss":t>deadline})
-    makespan=max(free.values());area=sum(e["area"] for e in engines)+c["shared_area"]
+                    stats[name]["compute_ns"]+=dt
+                    yield ("delay",dt)
+                yield from fetch(e,obase+(mi*nn+ni)*ob,ob,True)
+        if c["topology"]=="near":
+            # Explicit host result readback via CXL.mem.
+            yield ("resource",res["mem"],align(M*N*4))
+    queue=[];seq=0;pending=[];busy=set();out=[];cpu_free=0.
+    def push(t,kind,payload):
+        nonlocal seq
+        seq+=1;heapq.heappush(queue,(t,seq,kind,payload))
+    for j in range(c["jobs"]):push(j*c["arrival_ns"],"arrival",j)
+    rr=0
+    while queue:
+        t,_,kind,payload=heapq.heappop(queue)
+        if kind=="arrival":
+            pending.append(payload)
+        elif kind=="resume":
+            j,e,g,start=payload;name=e["name"]
+            try:op=next(g)
+            except StopIteration:
+                busy.remove(name);st=stats[name];st["jobs"]+=1;st["active_ns"]+=t-start
+                arrival=j*c["arrival_ns"]
+                out.append({"job":j,"engine":name,"arrival_ns":arrival,"start_ns":start,"finish_ns":t,"latency_ns":t-arrival,"deadline_miss":t>arrival+c["deadline_ns"]})
+            else:
+                if op[0]=="delay":done=t+op[1]
+                elif op[0]=="resource":done=op[1].transfer(t,op[2])
+                else:done=dram.access(t,op[1],op[2])
+                push(done,"resume",payload)
+        # Assign only idle engines, process arrivals and completion in chronological order.
+        while pending:
+            idle=[e for e in eligible if e["name"] not in busy]
+            if not idle:break
+            j=min(pending,key=lambda j:j*c["arrival_ns"]+c["deadline_ns"]) if c["policy"]=="edf" else pending[0]
+            pending.remove(j)
+            def estimate(e):
+                f=e["mhz"]/1000;rho=1 if e["codec"]=="dense" else e["retained"]/8
+                return M*N*K*rho/(e["rows"]*e["cols"]*e["simd"]*f*e["efficiency"])+K*N*e["bits"]/8/min(c["dram_bw"],c["cxl_mem_bw"])
+            if c["policy"]=="fifo":
+                e=idle[rr%len(idle)];rr+=1
+            else:e=min(idle,key=estimate)
+            busy.add(e["name"]);start=max(t,cpu_free);cpu_free=start+c["global_cycles"]/(c["cpu_mhz"]/1000)
+            push(cpu_free,"resume",(j,e,task(j,e),start))
+    makespan=max(x["finish_ns"] for x in out)
+    area=sum(e["area"] for e in engines)+c["shared_area"]
     energy=(sum(stats[e["name"]]["active_ns"]*e["power"] for e in engines)+makespan*c["shared_power"]+dram.bus.bytes*c["dram_pj_byte"])/1e6
     return {"makespan_ns":makespan,"dram_bytes":dram.bus.bytes,"dram_activates":dram.activates,"llc_hits":llc.hits,"llc_misses":llc.misses,
-        "tcm_hits":sum(x.hits for x in local.values()),"tcm_misses":sum(x.misses for x in local.values()),
-        "protocol_bytes":{k:res[k].bytes for k in ("io","cache","mem")},"resource_wait_ns":{k:x.wait for k,x in res.items()},
+        **counts,"protocol_bytes":{k:res[k].bytes for k in ("io","cache","mem")},"resource_wait_ns":{k:x.wait for k,x in res.items()},
         "weight_bytes":sum(x["weight_bytes"] for x in stats.values()),"area_mm2":area,"energy_uJ":energy,"ppa_provenance":"user inputs / synthetic defaults",
-        "deadline_misses":sum(x["deadline_miss"] for x in out),"jobs":out,"engines":stats}
+        "deadline_misses":sum(x["deadline_miss"] for x in out),"jobs":sorted(out,key=lambda x:x["job"]),"engines":stats}
 
 def evaluate(c):
     r=simulate(c);b=simulate(c,True)
