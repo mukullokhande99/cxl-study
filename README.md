@@ -8,7 +8,11 @@ Three selectable topologies: integrated accelerators + Type 3 memory (io/mem), e
 
 CV32E40P global controller; INT, FP and Posit accelerator clusters (PicoRV32, DMA, TCM, index decoder, systolic compute); shared LLC; CXL host bridge and Type-3 endpoint; single DRAM.
 
-## Interactive architecture explorer
+## Unified simulator (v1.0 candidate)
+
+[Browser simulator](https://mukullokhande99.github.io/cxl-study/simulator.html) (deployment not verified). Python CLI: `python explorer/engine.py`. Configuration: `python explorer/engine.py --defaults > config.json`. Regression tests: `python -m unittest discover -s tests`. See [simulator guide](docs/simulator.md) for model limitations.
+
+## Legacy interactive architecture explorer
 
 Open [explorer/index.html](explorer/index.html) locally in a browser (download the HTML first). No server or extra packages are required. Configure one, two or three accelerator clusters, numerical modes, pruning, bandwidth hierarchy and synthetic or user-supplied PPA. Export JSON configurations and sweep CSVs.
 
