@@ -1,0 +1,36 @@
+import unittest,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"explorer"))
+from engine import *
+class EngineTests(unittest.TestCase):
+    def test_codec(self):
+        for p in (1,2,4,8):
+            for codec in ("pattern","bitmap","coordinate"):
+                g=[(x,tuple(i%(2**p) for i in range(n))) for n in PATTERNS for x in PATTERNS[n]]
+                data,bits=pack_groups(g,p,codec)
+                self.assertEqual(unpack_groups(data,len(g),p,codec,bits),g)
+    def test_cache(self):
+        c=Cache(128,1)
+        self.assertFalse(c.read(0));self.assertTrue(c.read(0))
+        self.assertFalse(c.read(128));self.assertFalse(c.read(0))
+    def test_numeric(self):
+        self.assertEqual(codebook("INT",2),[0,1,-2,-1])
+        self.assertEqual(codebook("Posit",4)[0],0)
+        self.assertEqual(codebook("Posit",4)[4],1)
+        self.assertEqual(quantize([0,1,-1],codebook("INT",4))["mse"],0)
+    def test_topologies(self):
+        for topology in ("integrated","external","near"):
+            c=default_config();c.update(topology=topology,jobs=1,N=16,K=16)
+            r=evaluate(c)
+            self.assertGreater(r["makespan_ns"],0)
+            self.assertEqual(r["protocol_bytes"]["mem"]==0,topology=="near")
+            self.assertEqual(r["protocol_bytes"]["cache"]>0,topology=="external")
+    def test_resource(self):
+        r=Resource(16,200,1)
+        self.assertAlmostEqual(r.rate,.32)
+        self.assertGreater(r.transfer(0,64),0)
+    def test_eligible(self):
+        c=default_config();c["engines"][0]["quality"]=.5;c["min_quality"]=.9
+        c.update(N=16,K=16,jobs=1)
+        self.assertNotEqual(simulate(c)["jobs"][0]["engine"],"INT")
+if __name__=="__main__":unittest.main()
