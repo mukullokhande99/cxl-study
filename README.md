@@ -32,4 +32,6 @@ Generates results/tcxl_dse.csv (7,416 cases), results/hierarchy_bw.csv (59,616 c
 ## Status
 Analytical footprint, synthetic GEMM latency, traffic, bandwidth ceilings and toy scheduling only. No accuracy, actual cache behavior, CXL protocol compliance or silicon measurement claims. See [methodology](docs/methodology.md).
 
-Private unpublished research. No release license selected.
+## License
+
+[MIT](LICENSE). Repository visibility and publication are controlled separately. Synthetic PPA inputs are not measured results.
